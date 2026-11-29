@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Shim
 
 @MainActor
@@ -15,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var snapshot: DashboardSnapshot = .empty
     private var workspaceObserver: NSObjectProtocol?
     private var accessibilityItem: NSMenuItem?
+    private var hotKeyRef: EventHotKeyRef?
+    private var hotKeyHandlerRef: EventHandlerRef?
 
     private var maxSessions = UserDefaults.standard.object(forKey: "maxSessionsV2") as? Int ?? 10
     private var fullWidth = UserDefaults.standard.object(forKey: "fullWidth") as? Bool ?? true
@@ -27,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.write("辅助功能: \(Jump.isTrusted ? "已授权" : "未授权")")
 
         setupMenuBarIcon()
+        registerSettingsHotKey()
         dashboard.setup()
         dashboard.onTap = { [weak self] item in self?.handleTap(item) }
         dashboard.onOverflowTap = { Jump.openHome() }
@@ -175,6 +179,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let languageItem = NSMenuItem(title: L10n.t("语言", "Language"), action: nil, keyEquivalent: "")
         languageItem.submenu = languageMenu
         menu.addItem(languageItem)
+        menu.addItem(NSMenuItem(title: L10n.t("设置…（⌃⌥O）", "Settings… (⌃⌥O)"),
+                                action: #selector(showSettings), keyEquivalent: ""))
 
         let axTitle = Jump.isTrusted
             ? L10n.t("点击跳转：已启用", "Click to switch: enabled")
@@ -213,31 +219,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func setLanguage(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let language = AppLanguage(rawValue: raw) else { return }
+        applyLanguage(language)
+    }
+
+    private func applyLanguage(_ language: AppLanguage) {
         L10n.language = language
         lastSummary = ""
         rebuildMenu()
         dashboard.refreshLanguage()
         apply(snapshot)
+        SettingsWindow.shared.language = language
+        SettingsWindow.shared.refresh()
     }
 
     @objc private func setMaxSessions(_ sender: NSMenuItem) {
-        maxSessions = sender.tag
-        UserDefaults.standard.set(maxSessions, forKey: "maxSessionsV2")
+        applyMaxSessions(sender.tag)
+    }
+
+    private func applyMaxSessions(_ value: Int) {
+        maxSessions = value
+        UserDefaults.standard.set(value, forKey: "maxSessionsV2")
         rebuildMenu()
         pollSoon()
+        SettingsWindow.shared.maxTabs = value
+        SettingsWindow.shared.refresh()
     }
 
     @objc private func toggleFullWidth() {
-        fullWidth.toggle()
-        UserDefaults.standard.set(fullWidth, forKey: "fullWidth")
-        dashboard.setFullWidth(fullWidth)
+        applyFullWidth(!fullWidth)
+    }
+
+    private func applyFullWidth(_ enabled: Bool) {
+        guard fullWidth != enabled else { return }
+        fullWidth = enabled
+        UserDefaults.standard.set(enabled, forKey: "fullWidth")
+        dashboard.setFullWidth(enabled)
         rebuildMenu()
         pollSoon()
+        SettingsWindow.shared.fullWidth = enabled
+        SettingsWindow.shared.refresh()
+    }
+
+    @objc private func showSettings() {
+        let controller = SettingsWindow.shared
+        controller.language = L10n.language
+        controller.maxTabs = maxSessions
+        controller.fullWidth = fullWidth
+        controller.onLanguage = { [weak self] language in self?.applyLanguage(language) }
+        controller.onMaxTabs = { [weak self] value in self?.applyMaxSessions(value) }
+        controller.onFullWidth = { [weak self] enabled in self?.applyFullWidth(enabled) }
+        controller.onAccessibility = { [weak self] in self?.openAccessibilityPane() }
+        controller.present()
+    }
+
+    private func openAccessibilityPane() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     @objc private func handleAccessibility() {
         if Jump.isTrusted {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+            openAccessibilityPane()
         } else {
             Jump.requestAccessibilityPermission()
             let alert = NSAlert()
@@ -256,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: L10n.t("打开系统设置", "Open System Settings"))
             alert.addButton(withTitle: L10n.t("稍后", "Later"))
             if alert.runModal() == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                openAccessibilityPane()
             }
         }
         updateAccessibilityTitle()
@@ -469,6 +510,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .joined(separator: "  ")
             Log.write("打开的 tab: \(text.isEmpty ? "（空）" : text) overflow=\(snapshot.overflow)")
         }
+    }
+
+
+    // MARK: - 设置窗口快捷键
+
+    private func registerSettingsHotKey() {
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
+                                      eventKind: UInt32(kEventHotKeyPressed))
+        let handlerStatus = InstallEventHandler(
+            GetApplicationEventTarget(),
+            { _, _, userData -> OSStatus in
+                guard let userData else { return noErr }
+                let delegate = Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
+                Task { @MainActor in delegate.showSettings() }
+                return noErr
+            },
+            1,
+            &eventType,
+            Unmanaged.passUnretained(self).toOpaque(),
+            &hotKeyHandlerRef
+        )
+        let hotKeyID = EventHotKeyID(signature: OSType(0x4F435442), id: 1)
+        let registerStatus = RegisterEventHotKey(
+            UInt32(kVK_ANSI_O),
+            UInt32(controlKey | optionKey),
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+        Log.write("settings hotkey ⌃⌥O handler=\(handlerStatus) register=\(registerStatus)")
     }
 
 }

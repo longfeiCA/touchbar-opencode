@@ -11,6 +11,7 @@ currently open in the front OpenCode window, with live status and one-tap tab sw
 
 Only active while **OpenCode is frontmost**; switching to another app restores the normal Touch Bar.
 The app UI can be switched at runtime between **System / 中文 / English**.
+If the menu-bar icon is hidden, press **⌃⌥O** to open the settings window.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -76,6 +77,7 @@ Accessibility.
 | Max tabs | 6 / 8 / 10 (default 10) |
 | Full width | Use the whole 1004 pt Touch Bar and temporarily hide the Control Strip. Off = keep the Control Strip and use 684 pt (max 8 tabs) |
 | Language | System / 中文 / English, applied immediately |
+| Settings… (⌃⌥O) | Settings window: language, max tabs, full width, Accessibility |
 | Enable click-to-switch | Accessibility status / open System Settings |
 | Open OpenCode home | Focus OpenCode and show its home page |
 | Export Touch Bar preview PNG | Render the current dashboard to `~/Library/Logs/oc-touchbar-preview.png` |
@@ -135,6 +137,7 @@ MIT — see [LICENSE](LICENSE). This project is not affiliated with OpenCode.
 
 只有在 **OpenCode 位于前台** 时才接管 Touch Bar；切到别的 App 会立即恢复原样。
 界面语言可在菜单里运行时切换：**跟随系统 / 中文 / English**。
+如果菜单栏图标被系统隐藏，按 **⌃⌥O** 打开设置窗口。
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -197,6 +200,7 @@ open build/OpenCodeTouchBar.app
 | 最多显示会话 | 6 / 8 / 10（默认 10） |
 | 全宽模式 | 占满 1004 pt 并临时隐藏 Control Strip；关闭后保留 Control Strip，使用 684 pt（最多 8 格） |
 | 语言 / Language | 跟随系统 / 中文 / English，立即生效 |
+| 设置…（⌃⌥O） | 设置窗口：语言、最多显示、全宽、辅助功能 |
 | 启用点击跳转 | 显示辅助功能状态 / 打开系统设置 |
 | 打开 OpenCode 首页 | 激活 OpenCode 并打开首页 |
 | 导出 Touch Bar 预览 PNG | 把当前仪表盘渲染到 `~/Library/Logs/oc-touchbar-preview.png` |
