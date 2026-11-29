@@ -44,8 +44,8 @@ final class SettingsWindow: NSObject {
         maxPopup?.selectItem(withTitle: "\(maxTabs)")
         widthCheck?.state = fullWidth ? .on : .off
         accessibilityLabel?.stringValue = Jump.isTrusted
-            ? L10n.t("辅助功能：已启用", "Accessibility: enabled")
-            : L10n.t("辅助功能：未启用（点击跳转需要）", "Accessibility: disabled (needed for click-to-switch)")
+            ? "Accessibility: enabled / 辅助功能：已启用"
+            : "Accessibility: disabled / 辅助功能：未启用"
     }
 
     // MARK: - UI
@@ -55,7 +55,7 @@ final class SettingsWindow: NSObject {
                               styleMask: [.titled, .closable],
                               backing: .buffered,
                               defer: false)
-        window.title = "OpenCode Touch Bar"
+        window.title = "OpenCode Touch Bar — Settings / 设置"
         window.isReleasedWhenClosed = false
         let content = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 320))
         window.contentView = content
@@ -71,7 +71,7 @@ final class SettingsWindow: NSObject {
         label("Language / 语言", x: 20, y: 265, width: 140)
         let languagePopup = NSPopUpButton(frame: NSRect(x: 180, y: 260, width: 260, height: 26),
                                           pullsDown: false)
-        languagePopup.addItems(withTitles: ["Follow System / 跟随系统", "中文", "English"])
+        languagePopup.addItems(withTitles: ["Follow System / 跟随系统", "Chinese / 中文", "English / 英文"])
         languagePopup.target = self
         languagePopup.action = #selector(languageChanged)
         content.addSubview(languagePopup)
@@ -99,17 +99,17 @@ final class SettingsWindow: NSObject {
         content.addSubview(accessibilityLabel)
         self.accessibilityLabel = accessibilityLabel
 
-        let axButton = NSButton(title: "辅助功能设置 / Accessibility settings",
+        let axButton = NSButton(title: "Accessibility settings / 辅助功能设置",
                                 target: self,
                                 action: #selector(openAccessibility))
-        axButton.frame = NSRect(x: 20, y: 105, width: 260, height: 28)
+        axButton.frame = NSRect(x: 20, y: 105, width: 300, height: 28)
         content.addSubview(axButton)
 
-        label("快捷键 ⌃⌥O 打开这个窗口 / Hotkey ⌃⌥O opens this window", x: 20, y: 65, width: 420)
-        label("菜单栏图标：终端圆圈 / Menu bar icon: terminal circle", x: 20, y: 43, width: 420)
+        label("Hotkey ⌃⌥O opens this window / 快捷键 ⌃⌥O 打开这个窗口", x: 20, y: 65, width: 420)
+        label("Menu bar icon: terminal circle / 菜单栏图标：终端圆圈", x: 20, y: 43, width: 420)
 
-        let close = NSButton(title: "关闭 / Close", target: self, action: #selector(closeWindow))
-        close.frame = NSRect(x: 350, y: 14, width: 90, height: 28)
+        let close = NSButton(title: "Close / 关闭", target: self, action: #selector(closeWindow))
+        close.frame = NSRect(x: 320, y: 14, width: 120, height: 28)
         close.keyEquivalent = "\r"
         content.addSubview(close)
     }

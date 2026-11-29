@@ -273,6 +273,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openAccessibilityPane() {
+        if !Jump.isTrusted {
+            Jump.requestAccessibilityPermission()
+        }
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
