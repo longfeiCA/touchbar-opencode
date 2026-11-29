@@ -186,6 +186,10 @@ final class SessionTileView: NSView {
         apply(status: status, force: true)
     }
 
+    func refreshLanguage() {
+        updateTexts(force: true)
+    }
+
     // MARK: 布局
 
     override func layout() {
@@ -237,7 +241,7 @@ final class SessionTileView: NSView {
             subtitle = item.subtitle + (age.isEmpty ? "" : " · " + age)
         case .compact:
             // 状态放在最前面，窄格子截断时也不会把「工作中/未读/待命」吃掉
-            subtitle = item.status.word + " · " + item.projectName
+            subtitle = L10n.statusWord(item.status, compact: true) + " · " + item.projectName
                 + (item.ordinal > 1 ? "#\(item.ordinal)" : "")
         }
 
@@ -453,7 +457,7 @@ final class OverflowTileView: NSView {
         title.string = "+\(count)"
         title.foregroundColor = NSColor.white.withAlphaComponent(0.85).cgColor
         subtitle.fontSize = 7
-        subtitle.string = "更多"
+        subtitle.string = L10n.more
         subtitle.foregroundColor = Palette.muted.cgColor
 
         let tap = NSClickGestureRecognizer(target: self, action: #selector(handleTapGesture))
@@ -480,6 +484,10 @@ final class OverflowTileView: NSView {
 
     @objc private func handleTapGesture() {
         onTap?()
+    }
+
+    func refreshLanguage() {
+        subtitle.string = L10n.more
     }
 }
 
@@ -572,13 +580,19 @@ final class DashboardView: NSView {
         for tile in tiles { tile.setAnimating(on) }
     }
 
+    func refreshLanguage() {
+        emptyLabel?.string = L10n.emptyState
+        overflowTile?.refreshLanguage()
+        for tile in tiles { tile.refreshLanguage() }
+    }
+
     private func showEmptyLabel() {
         guard emptyLabel == nil else { return }
         let layer = CATextLayer()
         layer.contentsScale = 2
         layer.alignmentMode = .center
         layer.fontSize = 11
-        layer.string = "OpenCode · 暂无会话"
+        layer.string = L10n.emptyState
         layer.foregroundColor = NSColor.white.withAlphaComponent(0.38).cgColor
         layer.frame = CGRect(x: 0, y: (bounds.height - 14) / 2, width: bounds.width, height: 14)
         layer.contentsScale = 2
@@ -732,6 +746,11 @@ final class DashboardController: NSObject, NSTouchBarDelegate {
     func update(_ snapshot: DashboardSnapshot) {
         self.snapshot = snapshot
         view.update(snapshot: snapshot)
+    }
+
+    func refreshLanguage() {
+        view.update(snapshot: snapshot)
+        view.refreshLanguage()
     }
 
     /// 点 Touch Bar 后立即更新白点和已读色，不等 SQLite/API

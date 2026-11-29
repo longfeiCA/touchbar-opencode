@@ -85,14 +85,6 @@ enum SessionStatus: String {
     case unread
     case idle
 
-    var word: String {
-        switch self {
-        case .working: return "工作中"
-        case .unread: return "未读"
-        case .idle: return "待命"
-        }
-    }
-
 }
 
 struct SessionStatusItem: Identifiable {
@@ -118,7 +110,7 @@ struct SessionStatusItem: Identifiable {
 
     /// 第二行：项目名 + 状态
     var subtitle: String {
-        projectName + (ordinal > 1 ? "#\(ordinal)" : "") + " · " + status.word
+        projectName + (ordinal > 1 ? "#\(ordinal)" : "") + " · " + L10n.statusWord(status)
     }
 
     /// 距今多久（用于宽格子的第二行）
@@ -134,12 +126,7 @@ struct SessionStatusItem: Identifiable {
             stamp = updated
         }
         let seconds = max(0, now - stamp) / 1000
-        switch seconds {
-        case ..<60: return "刚刚"
-        case ..<3600: return "\(Int(seconds / 60)) 分钟"
-        case ..<86400: return "\(Int(seconds / 3600)) 小时"
-        default: return "\(Int(seconds / 86400)) 天"
-        }
+        return L10n.ageText(seconds: seconds)
     }
 }
 

@@ -140,46 +140,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let countMenu = NSMenu()
         for n in [6, 8, 10] {
-            let entry = NSMenuItem(title: "\(n) 个", action: #selector(setMaxSessions(_:)), keyEquivalent: "")
+            let entry = NSMenuItem(title: L10n.t("\(n) 个", "\(n) tabs"),
+                                   action: #selector(setMaxSessions(_:)), keyEquivalent: "")
             entry.tag = n
             entry.state = n == maxSessions ? .on : .off
             entry.target = self
             countMenu.addItem(entry)
         }
-        let countItem = NSMenuItem(title: "最多显示会话", action: nil, keyEquivalent: "")
+        let countItem = NSMenuItem(title: L10n.t("最多显示会话", "Max tabs"),
+                                   action: nil, keyEquivalent: "")
         countItem.submenu = countMenu
         menu.addItem(countItem)
 
-        let widthItem = NSMenuItem(title: "全宽模式（临时隐藏 Control Strip）",
+        let widthItem = NSMenuItem(title: L10n.t("全宽模式（临时隐藏 Control Strip）",
+                                                 "Full width (hide Control Strip)"),
                                    action: #selector(toggleFullWidth), keyEquivalent: "")
         widthItem.state = fullWidth ? .on : .off
         menu.addItem(widthItem)
 
-        let axTitle: String
-        if Jump.isTrusted {
-            axTitle = "点击跳转：已启用"
-        } else {
-            axTitle = "启用点击跳转（辅助功能权限）…"
+        let languageMenu = NSMenu()
+        for language in AppLanguage.allCases {
+            let title: String
+            switch language {
+            case .system: title = L10n.t("跟随系统", "System")
+            case .chinese: title = "中文"
+            case .english: title = "English"
+            }
+            let entry = NSMenuItem(title: title, action: #selector(setLanguage(_:)), keyEquivalent: "")
+            entry.representedObject = language.rawValue
+            entry.state = L10n.language == language ? .on : .off
+            entry.target = self
+            languageMenu.addItem(entry)
         }
+        let languageItem = NSMenuItem(title: L10n.t("语言", "Language"), action: nil, keyEquivalent: "")
+        languageItem.submenu = languageMenu
+        menu.addItem(languageItem)
+
+        let axTitle = Jump.isTrusted
+            ? L10n.t("点击跳转：已启用", "Click to switch: enabled")
+            : L10n.t("启用点击跳转（辅助功能权限）…", "Enable click-to-switch (Accessibility)…")
         let axItem = NSMenuItem(title: axTitle, action: #selector(handleAccessibility), keyEquivalent: "")
         accessibilityItem = axItem
         menu.addItem(axItem)
 
-        menu.addItem(NSMenuItem(title: "打开 OpenCode 首页", action: #selector(openHome), keyEquivalent: "h"))
-        menu.addItem(NSMenuItem(title: "导出 Touch Bar 预览 PNG", action: #selector(exportPreviews), keyEquivalent: "e"))
+        menu.addItem(NSMenuItem(title: L10n.t("打开 OpenCode 首页", "Open OpenCode home"),
+                                action: #selector(openHome), keyEquivalent: "h"))
+        menu.addItem(NSMenuItem(title: L10n.t("导出 Touch Bar 预览 PNG", "Export Touch Bar preview PNG"),
+                                action: #selector(exportPreviews), keyEquivalent: "e"))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: launchAtLoginEnabled ? "取消开机自启" : "开机自启",
+        menu.addItem(NSMenuItem(title: launchAtLoginEnabled
+                                    ? L10n.t("取消开机自启", "Disable launch at login")
+                                    : L10n.t("开机自启", "Launch at login"),
                                 action: #selector(toggleLaunchAtLogin), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "重新连接", action: #selector(reconnect), keyEquivalent: "r"))
-        menu.addItem(NSMenuItem(title: "打开日志", action: #selector(openLog), keyEquivalent: "l"))
-        menu.addItem(NSMenuItem(title: "输出诊断信息", action: #selector(dumpDiagnostics), keyEquivalent: "d"))
+        menu.addItem(NSMenuItem(title: L10n.t("重新连接", "Reconnect"),
+                                action: #selector(reconnect), keyEquivalent: "r"))
+        menu.addItem(NSMenuItem(title: L10n.t("打开日志", "Open log"),
+                                action: #selector(openLog), keyEquivalent: "l"))
+        menu.addItem(NSMenuItem(title: L10n.t("输出诊断信息", "Write diagnostics"),
+                                action: #selector(dumpDiagnostics), keyEquivalent: "d"))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: L10n.t("退出", "Quit"),
+                                action: #selector(quit), keyEquivalent: "q"))
         menu.items.forEach { $0.target = self }
     }
 
     private func updateAccessibilityTitle() {
-        accessibilityItem?.title = Jump.isTrusted ? "点击跳转：已启用" : "启用点击跳转（辅助功能权限）…"
+        accessibilityItem?.title = Jump.isTrusted
+            ? L10n.t("点击跳转：已启用", "Click to switch: enabled")
+            : L10n.t("启用点击跳转（辅助功能权限）…", "Enable click-to-switch (Accessibility)…")
+    }
+
+    @objc private func setLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let language = AppLanguage(rawValue: raw) else { return }
+        L10n.language = language
+        lastSummary = ""
+        rebuildMenu()
+        dashboard.refreshLanguage()
+        apply(snapshot)
     }
 
     @objc private func setMaxSessions(_ sender: NSMenuItem) {
@@ -203,14 +241,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             Jump.requestAccessibilityPermission()
             let alert = NSAlert()
-            alert.messageText = "需要辅助功能权限来跳转会话"
-            alert.informativeText = """
-            在「系统设置 → 隐私与安全性 → 辅助功能」里勾选 OpenCode Touch Bar。
-            授权后点 Touch Bar 上的会话格子，会打开 OpenCode 的会话搜索面板并定位到对应会话。
-            没有权限时，点击只会把 OpenCode 切到前台。
-            """
-            alert.addButton(withTitle: "打开系统设置")
-            alert.addButton(withTitle: "稍后")
+            alert.messageText = L10n.t("需要辅助功能权限来切换会话",
+                                       "Accessibility permission required")
+            alert.informativeText = L10n.t(
+                """
+                在「系统设置 → 隐私与安全性 → 辅助功能」里勾选 OpenCode Touch Bar。
+                授权后点 Touch Bar 上的格子会直接切到对应 tab；没有权限时，点击只会把 OpenCode 切到前台。
+                """,
+                """
+                Enable OpenCode Touch Bar in System Settings → Privacy & Security → Accessibility.
+                Once enabled, tapping a tile switches to that OpenCode tab. Without it, tapping only brings OpenCode to the front.
+                """
+            )
+            alert.addButton(withTitle: L10n.t("打开系统设置", "Open System Settings"))
+            alert.addButton(withTitle: L10n.t("稍后", "Later"))
             if alert.runModal() == .alertFirstButtonReturn {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
             }
@@ -353,7 +397,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                               suppressedManualUnread: suppressed)
                 apply(snapshot)
             } catch {
-                lastSummary = "未连接 OpenCode"
+                lastSummary = L10n.t("未连接 OpenCode", "OpenCode not connected")
                 apply(.empty)
             }
         }
@@ -405,7 +449,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             autoMarkViewed(active)
         }
 
-        let summary = "打开 \(snapshot.totalCount) · 工作中 \(snapshot.workingCount) · 未读 \(snapshot.unreadCount)"
+        let summary = L10n.t(
+            "打开 \(snapshot.totalCount) · 工作中 \(snapshot.workingCount) · 未读 \(snapshot.unreadCount)",
+            "\(snapshot.totalCount) tabs · \(snapshot.workingCount) working · \(snapshot.unreadCount) unread"
+        )
         if summary != lastSummary {
             lastSummary = summary
             rebuildMenu()
