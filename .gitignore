@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Swift Package Manager / Xcode
+.build/
+.swiftpm/
+Package.resolved
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+
+# Build artifacts
+build/
+*.app
+*.dSYM
+
+# Runtime data and diagnostics
+service.json
+*.log
+*.png
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Local secrets / config
+.env
+.env.*
+secrets/
