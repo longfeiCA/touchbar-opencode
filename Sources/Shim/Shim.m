@@ -1,5 +1,6 @@
 #import "Shim.h"
 #import <AppKit/AppKit.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <dlfcn.h>
 
 static Class OCTBItemClass(void) {
@@ -118,6 +119,128 @@ BOOL OCTBSetSystemModalCloseBox(BOOL shows) {
     @try {
         fn(shows);
         return YES;
+    } @catch (...) {
+        return NO;
+    }
+}
+
+#pragma mark - 屏幕亮度（DisplayServices）
+
+static void *OCTBDisplayServicesHandle(void) {
+    static void *handle = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices",
+                        RTLD_LAZY | RTLD_LOCAL);
+    });
+    return handle;
+}
+
+typedef int32_t (*OCTBGetBrightnessFn)(CGDirectDisplayID, float *);
+typedef int32_t (*OCTBSetBrightnessFn)(CGDirectDisplayID, float);
+
+BOOL OCTBHasDisplayBrightnessAPI(void) {
+    void *handle = OCTBDisplayServicesHandle();
+    if (handle == NULL) return NO;
+    return dlsym(handle, "DisplayServicesGetBrightness") != NULL
+        && dlsym(handle, "DisplayServicesSetBrightness") != NULL;
+}
+
+float OCTBGetDisplayBrightness(void) {
+    void *handle = OCTBDisplayServicesHandle();
+    if (handle == NULL) return -1;
+    OCTBGetBrightnessFn fn = (OCTBGetBrightnessFn)dlsym(handle, "DisplayServicesGetBrightness");
+    if (fn == NULL) return -1;
+    float value = -1;
+    @try {
+        if (fn(CGMainDisplayID(), &value) != 0) return -1;
+    } @catch (...) {
+        return -1;
+    }
+    return value;
+}
+
+BOOL OCTBSetDisplayBrightness(float value) {
+    void *handle = OCTBDisplayServicesHandle();
+    if (handle == NULL) return NO;
+    OCTBSetBrightnessFn fn = (OCTBSetBrightnessFn)dlsym(handle, "DisplayServicesSetBrightness");
+    if (fn == NULL) return NO;
+    float clamped = fmaxf(0.0f, fminf(1.0f, value));
+    @try {
+        return fn(CGMainDisplayID(), clamped) == 0;
+    } @catch (...) {
+        return NO;
+    }
+}
+
+#pragma mark - 键盘背光（CoreBrightness）
+
+/// 私有类 KeyboardBrightnessClient 的编译期声明，只用于让 objc_msgSend 拿到正确 ABI。
+@interface OCTBKeyboardBrightnessClientProxy : NSObject
+- (NSArray<NSNumber *> *)copyKeyboardBacklightIDs;
+- (float)brightnessForKeyboard:(unsigned long long)keyboardID;
+- (BOOL)setBrightness:(float)brightness forKeyboard:(unsigned long long)keyboardID;
+@end
+
+static OCTBKeyboardBrightnessClientProxy *OCTBKeyboardBrightnessClient(void) {
+    static OCTBKeyboardBrightnessClientProxy *client = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness",
+               RTLD_LAZY | RTLD_LOCAL);
+        Class cls = NSClassFromString(@"KeyboardBrightnessClient");
+        if (cls != Nil) {
+            client = (OCTBKeyboardBrightnessClientProxy *)[[cls alloc] init];
+        }
+    });
+    return client;
+}
+
+static BOOL OCTBKeyboardBacklightID(unsigned long long *outID) {
+    OCTBKeyboardBrightnessClientProxy *client = OCTBKeyboardBrightnessClient();
+    if (client == nil) return NO;
+    if (![client respondsToSelector:NSSelectorFromString(@"copyKeyboardBacklightIDs")]) return NO;
+    NSArray<NSNumber *> *ids = nil;
+    @try {
+        ids = [client copyKeyboardBacklightIDs];
+    } @catch (...) {
+        return NO;
+    }
+    if (![ids isKindOfClass:[NSArray class]] || ids.count == 0) return NO;
+    id first = ids.firstObject;
+    if (![first isKindOfClass:[NSNumber class]]) return NO;
+    if (outID != NULL) *outID = [first unsignedLongLongValue];
+    return YES;
+}
+
+BOOL OCTBHasKeyboardBrightnessAPI(void) {
+    OCTBKeyboardBrightnessClientProxy *client = OCTBKeyboardBrightnessClient();
+    if (client == nil) return NO;
+    if (![client respondsToSelector:NSSelectorFromString(@"brightnessForKeyboard:")]) return NO;
+    if (![client respondsToSelector:NSSelectorFromString(@"setBrightness:forKeyboard:")]) return NO;
+    return OCTBKeyboardBacklightID(NULL);
+}
+
+float OCTBGetKeyboardBrightness(void) {
+    OCTBKeyboardBrightnessClientProxy *client = OCTBKeyboardBrightnessClient();
+    if (client == nil) return -1;
+    unsigned long long keyboardID = 0;
+    if (!OCTBKeyboardBacklightID(&keyboardID)) return -1;
+    @try {
+        return [client brightnessForKeyboard:keyboardID];
+    } @catch (...) {
+        return -1;
+    }
+}
+
+BOOL OCTBSetKeyboardBrightness(float value) {
+    OCTBKeyboardBrightnessClientProxy *client = OCTBKeyboardBrightnessClient();
+    if (client == nil) return NO;
+    unsigned long long keyboardID = 0;
+    if (!OCTBKeyboardBacklightID(&keyboardID)) return NO;
+    float clamped = fmaxf(0.0f, fminf(1.0f, value));
+    @try {
+        return [client setBrightness:clamped forKeyboard:keyboardID];
     } @catch (...) {
         return NO;
     }

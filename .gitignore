@@ -20,6 +20,7 @@ build/
 service.json
 *.log
 *.png
+!docs/*.png
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

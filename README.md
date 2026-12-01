@@ -5,6 +5,9 @@
 A Touch Bar dashboard for [OpenCode](https://opencode.ai) on macOS. It shows every session
 currently open in the front OpenCode window, with live status and one-tap tab switching.
 
+> **Also in this repo:** [Chrome Touch Bar](CHROME.md) — a full-width system control bar
+> (brightness, volume, mute, keyboard backlight, media keys) shown while Google Chrome is frontmost.
+
 ---
 
 ## English

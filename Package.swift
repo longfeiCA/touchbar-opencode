@@ -17,5 +17,11 @@ let package = Package(
             path: "Sources/OpenCodeTouchBar",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .executableTarget(
+            name: "ChromeTouchBar",
+            dependencies: ["Shim"],
+            path: "Sources/ChromeTouchBar",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

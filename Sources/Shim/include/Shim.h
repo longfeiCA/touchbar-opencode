@@ -25,4 +25,16 @@ BOOL OCTBMinimizeSystemModalTouchBar(id touchBar);
 /// 前台时是否在 Touch Bar 左上角画关闭按钮，MTMR 会关掉它。
 BOOL OCTBSetSystemModalCloseBox(BOOL shows);
 
+/// 主显示器亮度（0...1），走私有 DisplayServices 框架。
+/// 不可用时返回 -1 / NO，调用方应优雅降级。
+BOOL OCTBHasDisplayBrightnessAPI(void);
+float OCTBGetDisplayBrightness(void);
+BOOL OCTBSetDisplayBrightness(float value);
+
+/// 键盘背光（0...1），走私有 CoreBrightness 的 KeyboardBrightnessClient。
+/// 不可用时返回 -1 / NO。
+BOOL OCTBHasKeyboardBrightnessAPI(void);
+float OCTBGetKeyboardBrightness(void);
+BOOL OCTBSetKeyboardBrightness(float value);
+
 NS_ASSUME_NONNULL_END
