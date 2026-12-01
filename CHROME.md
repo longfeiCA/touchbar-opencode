@@ -41,7 +41,8 @@ open build/ChromeTouchBar.app
 不需要开发者证书，也不需要关闭 SIP。
 
 菜单栏会出现一个地球图标，常用操作都在里面：预览 8 秒、语言（跟随系统 / 中文 / English）、
-检查 Touch Bar 显示模式、启用媒体键、导出预览 PNG、开机自启、打开日志、输出诊断、退出。
+检查 Touch Bar 显示模式、启用媒体键、导出预览 PNG、开机自启（下次登录生效）、打开日志、
+输出诊断、退出。
 
 ### 环境要求
 
@@ -88,6 +89,9 @@ open ~/Library/Logs/chrome-touchbar-preview.png
 - **媒体键没反应**：在菜单里点「启用媒体键（辅助功能权限）…」，勾选 `ChromeTouchBar`；
   授权后仍无效就重启 App。亮度/音量/背光不需要这个权限。重新编译后 ad-hoc 签名会变化，
   macOS 可能要求重新勾选一次。
+- **打开「开机自启」后菜单栏出现两个地球图标**：旧版本会立刻 `launchctl load`，把 App 再
+  启动一份。现在 App 用按 Bundle ID 的文件锁保证单实例，重复启动会自己退出；如果旧版本
+  已经留下了一份多余进程，退出它一次即可。
 - **构建时提示 Xcode 许可证**：脚本会自动退回 Command Line Tools；也可以手动
   `export DEVELOPER_DIR=/Library/Developer/CommandLineTools`。
 
@@ -126,7 +130,8 @@ open build/ChromeTouchBar.app
 ```
 
 The menu-bar globe contains: preview 8 seconds, language (System / 中文 / English), check Touch Bar
-mode, enable media keys, export preview PNG, launch at login, open log, diagnostics, quit.
+mode, enable media keys, export preview PNG, launch at login (takes effect at next login), open log,
+diagnostics, quit.
 
 ### Touch Bar display mode
 
@@ -152,6 +157,9 @@ hardware value.
 - Media keys do nothing: enable `ChromeTouchBar` in Accessibility via the menu, then restart the app.
   Brightness/volume/backlight do not need that permission. Rebuilding changes the ad-hoc signature,
   so macOS may ask you to toggle the Accessibility entry again.
+- Two menu-bar globes after enabling Launch at Login: older builds loaded the LaunchAgent
+  immediately, starting a second copy. Current builds hold a per-bundle file lock and a duplicate
+  launch exits on its own; quit any extra copy left over from an older build once.
 - Xcode license error while building: the script falls back to Command Line Tools automatically.
 
 MIT — see [LICENSE](LICENSE). Not affiliated with Google.

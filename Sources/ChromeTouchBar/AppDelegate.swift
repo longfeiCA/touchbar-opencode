@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Darwin
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -32,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             + "accessibility=\(AXIsProcessTrusted()) "
             + "eventPostAccess=\(CGPreflightPostEventAccess())")
 
+        upgradeLaunchAgentIfNeeded()
         setupMenuBarIcon()
 
         bar.onAction = { [weak self] action in self?.perform(action) }
@@ -369,38 +371,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var launchAgentURL: URL {
-        URL(fileURLWithPath: ("~/Library/LaunchAgents/com.longfei.chrome-touchbar.plist" as NSString).expandingTildeInPath)
+        URL(fileURLWithPath: ("~/Library/LaunchAgents/\(launchAgentLabel).plist" as NSString).expandingTildeInPath)
     }
+
+    private let launchAgentLabel = "com.longfei.chrome-touchbar"
 
     private var launchAtLoginEnabled: Bool {
         FileManager.default.fileExists(atPath: launchAgentURL.path)
+    }
+
+    private var launchAgentPlist: String {
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Label</key><string>\(launchAgentLabel)</string>
+            <key>ProgramArguments</key>
+            <array><string>\(Bundle.main.bundlePath)/Contents/MacOS/ChromeTouchBar</string></array>
+            <key>RunAtLoad</key><true/>
+            <key>KeepAlive</key>
+            <dict><key>SuccessfulExit</key><false/></dict>
+        </dict>
+        </plist>
+        """
+    }
+
+    /// 旧版本写的是 KeepAlive=true：正常「退出」也会被 launchd 立刻拉起来。
+    /// 启动时把已有 plist 升级成新模板，下次登录生效。
+    private func upgradeLaunchAgentIfNeeded() {
+        guard FileManager.default.fileExists(atPath: launchAgentURL.path) else { return }
+        let current = (try? String(contentsOf: launchAgentURL, encoding: .utf8)) ?? ""
+        guard current != launchAgentPlist else { return }
+        try? launchAgentPlist.data(using: .utf8)?.write(to: launchAgentURL)
+        Log.write("已升级 LaunchAgent 配置: \(launchAgentURL.path)")
     }
 
     @objc private func toggleLaunchAtLogin() {
         let fm = FileManager.default
         if launchAtLoginEnabled {
             try? fm.removeItem(at: launchAgentURL)
-            LaunchAgent.unload(launchAgentURL)
+            // 清掉已加载 job 的 KeepAlive，否则 App 退出后会被它再拉起来。
+            LaunchAgent.disable(launchAgentLabel)
             Log.write("已取消开机自启")
         } else {
-            let plist = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0">
-            <dict>
-                <key>Label</key><string>com.longfei.chrome-touchbar</string>
-                <key>ProgramArguments</key>
-                <array><string>\(Bundle.main.bundlePath)/Contents/MacOS/ChromeTouchBar</string></array>
-                <key>RunAtLoad</key><true/>
-                <key>KeepAlive</key><true/>
-            </dict>
-            </plist>
-            """
             try? fm.createDirectory(at: launchAgentURL.deletingLastPathComponent(),
                                     withIntermediateDirectories: true)
-            try? plist.data(using: .utf8)?.write(to: launchAgentURL)
-            LaunchAgent.load(launchAgentURL)
-            Log.write("已安装开机自启: \(launchAgentURL.path)")
+            try? launchAgentPlist.data(using: .utf8)?.write(to: launchAgentURL)
+            LaunchAgent.enable(launchAgentLabel)
+            // 这里故意不调用 launchctl load：load 会立刻再启动一份 App，
+            // 正是菜单栏图标变成两个的来源。LaunchAgent 会在下次登录时自动加载。
+            Log.write("已安装开机自启（下次登录生效）: \(launchAgentURL.path)")
         }
         rebuildMenu()
     }
@@ -422,6 +443,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() {
+        // 旧版 LaunchAgent 是 KeepAlive=true，直接退出会被 launchd 立刻拉回来。
+        // 退出前先把 job 从 launchd 摘掉；plist 还在，下次登录仍会自动启动。
+        if launchAtLoginEnabled {
+            LaunchAgent.bootout(launchAgentLabel)
+        }
         NSApp.terminate(nil)
     }
 }
@@ -434,18 +460,23 @@ extension AppDelegate: NSMenuDelegate {
 }
 
 enum LaunchAgent {
-    static func load(_ url: URL) {
-        run(["load", "-w", url.path])
+    static func enable(_ label: String) {
+        run(["launchctl", "enable", "gui/\(getuid())/\(label)"])
     }
 
-    static func unload(_ url: URL) {
-        run(["unload", "-w", url.path])
+    static func disable(_ label: String) {
+        run(["launchctl", "disable", "gui/\(getuid())/\(label)"])
+    }
+
+    static func bootout(_ label: String) {
+        run(["launchctl", "bootout", "gui/\(getuid())/\(label)"])
     }
 
     private static func run(_ args: [String]) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        process.arguments = args
+        process.arguments = Array(args.dropFirst())
         try? process.run()
+        process.waitUntilExit()
     }
 }

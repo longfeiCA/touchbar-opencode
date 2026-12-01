@@ -93,7 +93,7 @@ Accessibility.
 | Enable click-to-switch | Accessibility status / open System Settings |
 | Open OpenCode home | Focus OpenCode and show its home page |
 | Export Touch Bar preview PNG | Render the current dashboard to `~/Library/Logs/oc-touchbar-preview.png` |
-| Launch at login | Install/remove a LaunchAgent |
+| Launch at login | Install/remove a LaunchAgent (takes effect at next login) |
 | Reconnect | Re-read `service.json` after OpenCode restarts |
 | Open log | `~/Library/Logs/OpenCodeTouchBar.log` |
 | Write diagnostics | Log host window/frame info |
@@ -131,6 +131,9 @@ Everything stays on the machine: the only network request is to the local OpenCo
   as a new app; toggle the entry off/on in Accessibility.
 - **No tabs / stale tabs**: make sure OpenCode desktop is running with at least one tab open. If a
   future major release changes `drafts.sqlite`, the log shows a `TabStore:` error.
+- **Two menu-bar icons after enabling Launch at Login**: older builds loaded the LaunchAgent
+  immediately, which started a second copy. Current builds hold a per-bundle file lock and a
+  duplicate launch exits on its own; quit any extra copy left over from an older build once.
 
 ### Limitations
 
@@ -225,7 +228,7 @@ open build/OpenCodeTouchBar.app
 | 启用点击跳转 | 显示辅助功能状态 / 打开系统设置 |
 | 打开 OpenCode 首页 | 激活 OpenCode 并打开首页 |
 | 导出 Touch Bar 预览 PNG | 把当前仪表盘渲染到 `~/Library/Logs/oc-touchbar-preview.png` |
-| 开机自启 | 安装/移除 LaunchAgent |
+| 开机自启 | 安装/移除 LaunchAgent（下次登录生效） |
 | 重新连接 | OpenCode 重启后重新读取 `service.json` |
 | 打开日志 | `~/Library/Logs/OpenCodeTouchBar.log` |
 | 输出诊断信息 | 把宿主窗口/布局写进日志 |
@@ -261,6 +264,9 @@ open build/OpenCodeTouchBar.app
 - **重新编译后点击失效**：新的 ad-hoc 签名会被 macOS 当成新 App，在辅助功能里关掉再打开一次。
 - **没有 tab / tab 不更新**：确认 OpenCode 桌面版正在运行且至少打开了一个 tab。
   如果未来大版本改了 `drafts.sqlite` 表结构，日志里会出现 `TabStore:` 错误。
+- **打开「开机自启」后菜单栏图标变成两个**：旧版本会立刻 `launchctl load`，把 App 再启动一份。
+  现在 App 用按 Bundle ID 的文件锁保证单实例，重复启动会自己退出；如果旧版本已经留下了
+  一份多余进程，退出它一次即可。
 
 ### 限制
 
