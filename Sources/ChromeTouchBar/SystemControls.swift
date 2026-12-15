@@ -347,8 +347,18 @@ enum SystemControls {
 
     // MARK: - NX 媒体键
 
+    /// 合成媒体键必须同时发按下和松开：只发 key down 时，Chrome（YouTube）
+    /// 不会触发 Media Session 的 play/pause，必须补发 key up（0x0B00）。
     private static func postNX(_ key: Int32) {
+        postNXEvent(key: key, isDown: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            postNXEvent(key: key, isDown: false)
+        }
+    }
+
+    private static func postNXEvent(key: Int32, isDown: Bool) {
         let flags = NSEvent.ModifierFlags(rawValue: 0xa00)
+        let state: Int32 = isDown ? 0x0A00 : 0x0B00
         guard let event = NSEvent.otherEvent(with: .systemDefined,
                                              location: .zero,
                                              modifierFlags: flags,
@@ -356,7 +366,7 @@ enum SystemControls {
                                              windowNumber: 0,
                                              context: nil,
                                              subtype: 8,
-                                             data1: Int((key << 16) | 0x0A00),
+                                             data1: Int((key << 16) | state),
                                              data2: -1) else { return }
         event.cgEvent?.post(tap: .cghidEventTap)
     }

@@ -174,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         SystemControls.media(key)
+        Log.write("media key \(key) posted (down+up)")
     }
 
     private func requestAccessibilityPermission() {
@@ -340,12 +341,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = Text.t(
             """
             亮度、音量、静音和键盘背光不需要任何权限。
-            「上一首 / 播放·暂停 / 下一首」需要辅助功能权限才能把媒体键发给系统。
+            「上一首 / 播放·暂停 / 下一首」需要把媒体键发给系统的权限。
+            macOS 27：打开「系统设置 → 隐私与安全性 → 系统与应用保护覆盖」，
+            点列表下方的 +，添加 ChromeTouchBar.app；如果列表里已有旧条目，
+            先移除再重新添加。旧版 macOS：在「辅助功能」里勾选 ChromeTouchBar。
             授权后如果仍无效，请重新启动 ChromeTouchBar。
             """,
             """
             Brightness, volume, mute, and keyboard backlight need no permission.
-            Previous / Play-Pause / Next need Accessibility to post media keys.
+            Previous / Play-Pause / Next need permission to post media keys.
+            macOS 27: open System Settings → Privacy & Security → System & App Protection Override,
+            click + below the list, and add ChromeTouchBar.app. If an old entry is already listed,
+            remove it and add it again. Older macOS: enable ChromeTouchBar under Accessibility.
             If they still do not work after granting, restart ChromeTouchBar.
             """
         )

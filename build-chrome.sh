@@ -43,7 +43,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - --timestamp=none "$APP" >/dev/null 2>&1 || true
+# 固定 designated requirement，避免 ad-hoc 签名每次重编译后 CDHash 变化，
+# 导致 macOS 把系统设置里已开启的辅助功能权限判定为“不匹配”。
+codesign --force --sign - \
+  --requirements '=designated => identifier "com.longfei.chrome-touchbar"' \
+  --timestamp=none "$APP" >/dev/null
 
 echo "==> 完成: $APP"
 echo "    启动: open $APP"

@@ -86,9 +86,13 @@ open ~/Library/Logs/chrome-touchbar-preview.png
   （Beta / Dev / Canary 也已支持）；日志里有 `dismiss frontmost=...`。
 - **键盘背光没变化**：如果系统开着自动键盘背光，可能会覆盖手动值；日志开头的
   `keyboardBacklight=true` 表示私有 API 可用。
-- **媒体键没反应**：在菜单里点「启用媒体键（辅助功能权限）…」，勾选 `ChromeTouchBar`；
-  授权后仍无效就重启 App。亮度/音量/背光不需要这个权限。重新编译后 ad-hoc 签名会变化，
-  macOS 可能要求重新勾选一次。
+- **媒体键没反应**：先看 `~/Library/Logs/ChromeTouchBar.log`。如果出现
+  `media key ... skipped: accessibility not granted`，说明系统拒绝了权限检查。
+  macOS 27 的权限位于「系统设置 → 隐私与安全性 → 系统与应用保护覆盖」：点列表下方
+  的 **+** 添加 `ChromeTouchBar.app`；如果列表里已有旧条目，先移除再重新添加。
+  旧版 macOS 在「辅助功能」里勾选 `ChromeTouchBar`。授权后重启 App。
+  构建脚本已固定 designated requirement，之后重新编译不需要重复授权。
+  亮度/音量/背光不需要这个权限。
 - **打开「开机自启」后菜单栏出现两个地球图标**：旧版本会立刻 `launchctl load`，把 App 再
   启动一份。现在 App 用按 Bundle ID 的文件锁保证单实例，重复启动会自己退出；如果旧版本
   已经留下了一份多余进程，退出它一次即可。
@@ -154,9 +158,13 @@ hardware value.
   `Chrome Touch Bar`.
 - Bar stays after switching apps: the log should contain `dismiss frontmost=...`.
 - Keyboard backlight does not move: automatic keyboard brightness may override it.
-- Media keys do nothing: enable `ChromeTouchBar` in Accessibility via the menu, then restart the app.
-  Brightness/volume/backlight do not need that permission. Rebuilding changes the ad-hoc signature,
-  so macOS may ask you to toggle the Accessibility entry again.
+- Media keys do nothing: check `~/Library/Logs/ChromeTouchBar.log` for
+  `media key ... skipped: accessibility not granted`. On macOS 27, open System Settings →
+  Privacy & Security → System & App Protection Override, click **+** below the list, and add
+  `ChromeTouchBar.app`; if an old entry is listed, remove it and add it again. On older macOS,
+  enable `ChromeTouchBar` under Accessibility, then restart the app. The build script now pins
+  the designated requirement, so future rebuilds keep the grant. Brightness/volume/backlight do
+  not need this permission.
 - Two menu-bar globes after enabling Launch at Login: older builds loaded the LaunchAgent
   immediately, starting a second copy. Current builds hold a per-bundle file lock and a duplicate
   launch exits on its own; quit any extra copy left over from an older build once.
